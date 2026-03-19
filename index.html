@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>bloom</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --spread: 280px;
+    --strobe-speed: 3s;
+    --glow-opacity: 0.92;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    overflow: hidden;
+    touch-action: none;
+    font-family: 'Georgia', serif;
+  }
+
+  #bloom-wrap {
+    position: fixed;
+    top: 0; left: 0;
+    width: 0; height: 0;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .bloom-core {
+    position: absolute;
+    top: 0; left: 0;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    border-radius: 50%;
+    mix-blend-mode: screen;
+  }
+
+  /* Outermost breath */
+  .layer-outer {
+    width: calc(var(--spread) * 3.6);
+    height: calc(var(--spread) * 3.6);
+    background: radial-gradient(
+      ellipse at center,
+      rgba(255,255,255,0.018) 0%,
+      rgba(230,238,255,0.032) 18%,
+      rgba(210,222,255,0.018) 42%,
+      transparent 68%
+    );
+    filter: blur(28px);
+    animation: strobe-outer var(--strobe-speed) steps(1) infinite;
+  }
+
+  .layer-wisp {
+    width: calc(var(--spread) * 2.6);
+    height: calc(var(--spread) * 2.2);
+    background: radial-gradient(
+      ellipse at 48% 52%,
+      rgba(255,255,255,0.0) 0%,
+      rgba(240,246,255,0.055) 28%,
+      rgba(220,232,255,0.038) 55%,
+      transparent 78%
+    );
+    filter: blur(18px);
+    animation: strobe-wisp calc(var(--strobe-speed) * 0.37) steps(1) infinite;
+    animation-delay: calc(var(--strobe-speed) * -0.11);
+  }
+
+  .layer-mid {
+    width: calc(var(--spread) * 1.9);
+    height: calc(var(--spread) * 1.9);
+    background: radial-gradient(
+      ellipse at center,
+      rgba(255,255,255,0.055) 0%,
+      rgba(245,249,255,0.09) 22%,
+      rgba(225,234,255,0.052) 52%,
+      transparent 78%
+    );
+    filter: blur(12px);
+    animation: strobe-mid calc(var(--strobe-speed) * 0.53) steps(1) infinite;
+    animation-delay: calc(var(--strobe-speed) * -0.07);
+  }
+
+  .layer-inner {
+    width: calc(var(--spread) * 1.15);
+    height: calc(var(--spread) * 1.15);
+    background: radial-gradient(
+      ellipse at center,
+      rgba(255,255,255,0.28) 0%,
+      rgba(252,254,255,0.18) 18%,
+      rgba(240,246,255,0.09) 45%,
+      transparent 72%
+    );
+    filter: blur(6px);
+    animation: strobe-inner calc(var(--strobe-speed) * 0.71) steps(1) infinite;
+    animation-delay: calc(var(--strobe-speed) * -0.19);
+  }
+
+  .layer-core {
+    width: calc(var(--spread) * 0.38);
+    height: calc(var(--spread) * 0.38);
+    background: radial-gradient(
+      circle at center,
+      rgba(255,255,255,0.55) 0%,
+      rgba(255,255,255,0.22) 30%,
+      rgba(245,248,255,0.07) 62%,
+      transparent 100%
+    );
+    filter: blur(4px);
+    animation: strobe-core calc(var(--strobe-speed) * 0.29) steps(1) infinite;
+  }
+
+  /* Full-screen white flash layer — the real strobe hit */
+  #flash {
+    position: fixed;
+    inset: 0;
+    background: #fff;
+    pointer-events: none;
+    opacity: 0;
+    mix-blend-mode: screen;
+    animation: flash-hit var(--strobe-speed) steps(1) infinite;
+  }
+
+  #flash2 {
+    position: fixed;
+    inset: 0;
+    background: #fff;
+    pointer-events: none;
+    opacity: 0;
+    mix-blend-mode: screen;
+    animation: flash-hit calc(var(--strobe-speed) * 0.618) steps(1) infinite;
+    animation-delay: calc(var(--strobe-speed) * -0.3);
+  }
+
+  .flare {
+    position: absolute;
+    top: 0; left: 0;
+    transform: translate(-50%, -50%) rotate(-15deg);
+    width: calc(var(--spread) * 3.8);
+    height: 2px;
+    background: linear-gradient(
+      to right,
+      transparent 0%,
+      rgba(255,255,255,0.0) 28%,
+      rgba(255,255,255,0.15) 46%,
+      rgba(255,255,255,0.35) 50%,
+      rgba(255,255,255,0.15) 54%,
+      rgba(255,255,255,0.0) 72%,
+      transparent 100%
+    );
+    filter: blur(1px);
+    pointer-events: none;
+    animation: flare-strobe calc(var(--strobe-speed) * 0.41) steps(1) infinite;
+  }
+
+  .flare-2 {
+    transform: translate(-50%, -50%) rotate(72deg);
+    animation-delay: calc(var(--strobe-speed) * -0.13);
+    animation-duration: calc(var(--strobe-speed) * 0.57);
+  }
+
+  .flare-3 {
+    transform: translate(-50%, -50%) rotate(140deg);
+    animation-delay: calc(var(--strobe-speed) * -0.26);
+    animation-duration: calc(var(--strobe-speed) * 0.33);
+  }
+
+  #grain {
+    position: fixed;
+    inset: 0;
+    opacity: 0.04;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+  }
+
+  #hint {
+    position: fixed;
+    bottom: 36px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.18);
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    pointer-events: none;
+    white-space: nowrap;
+    font-family: 'Courier New', monospace;
+    transition: opacity 1s ease;
+  }
+
+  /* HARD strobe keyframes — steps(1) = instant cuts, no easing */
+  @keyframes strobe-outer {
+    0%   { opacity: 0;    transform: translate(-50%,-50%) scale(1.0); }
+    15%  { opacity: 0.9;  transform: translate(-50%,-50%) scale(1.05); }
+    16%  { opacity: 0;    transform: translate(-50%,-50%) scale(0.98); }
+    30%  { opacity: 0.7;  transform: translate(-50%,-50%) scale(1.02); }
+    31%  { opacity: 0;    transform: translate(-50%,-50%) scale(1.0); }
+    55%  { opacity: 0.95; transform: translate(-50%,-50%) scale(1.06); }
+    56%  { opacity: 0;    transform: translate(-50%,-50%) scale(0.97); }
+    57%  { opacity: 0.5;  transform: translate(-50%,-50%) scale(1.01); }
+    58%  { opacity: 0; }
+    80%  { opacity: 0.85; transform: translate(-50%,-50%) scale(1.04); }
+    81%  { opacity: 0; }
+    95%  { opacity: 0.6;  transform: translate(-50%,-50%) scale(1.01); }
+    96%  { opacity: 0; }
+    100% { opacity: 0; }
+  }
+
+  @keyframes strobe-wisp {
+    0%  { opacity: 0; }
+    20% { opacity: 0.8; transform: translate(-50%,-50%) scale(1.04); }
+    21% { opacity: 0; }
+    50% { opacity: 0.6; transform: translate(-50%,-50%) scale(0.96); }
+    51% { opacity: 0; }
+    75% { opacity: 0.9; transform: translate(-50%,-50%) scale(1.02); }
+    76% { opacity: 0; }
+    100%{ opacity: 0; }
+  }
+
+  @keyframes strobe-mid {
+    0%  { opacity: 0; }
+    10% { opacity: 0.95; transform: translate(-50%,-50%) scale(1.06); }
+    11% { opacity: 0; }
+    40% { opacity: 0.75; transform: translate(-50%,-50%) scale(0.97); }
+    41% { opacity: 0; }
+    42% { opacity: 0.55; transform: translate(-50%,-50%) scale(1.01); }
+    43% { opacity: 0; }
+    70% { opacity: 0.9;  transform: translate(-50%,-50%) scale(1.04); }
+    71% { opacity: 0; }
+    90% { opacity: 0.65; transform: translate(-50%,-50%) scale(1.0); }
+    91% { opacity: 0; }
+    100%{ opacity: 0; }
+  }
+
+  @keyframes strobe-inner {
+    0%  { opacity: 0; }
+    8%  { opacity: 1.0;  transform: translate(-50%,-50%) scale(1.08); }
+    9%  { opacity: 0; }
+    10% { opacity: 0.7;  transform: translate(-50%,-50%) scale(1.03); }
+    11% { opacity: 0; }
+    35% { opacity: 0.85; transform: translate(-50%,-50%) scale(0.96); }
+    36% { opacity: 0; }
+    60% { opacity: 1.0;  transform: translate(-50%,-50%) scale(1.1); }
+    61% { opacity: 0; }
+    62% { opacity: 0.6;  transform: translate(-50%,-50%) scale(1.02); }
+    63% { opacity: 0; }
+    88% { opacity: 0.9;  transform: translate(-50%,-50%) scale(1.04); }
+    89% { opacity: 0; }
+    100%{ opacity: 0; }
+  }
+
+  @keyframes strobe-core {
+    0%  { opacity: 0; transform: translate(-50%,-50%) scale(1.0); }
+    12% { opacity: 1.0; transform: translate(-50%,-50%) scale(1.15); }
+    13% { opacity: 0;   transform: translate(-50%,-50%) scale(0.9); }
+    14% { opacity: 0.8; transform: translate(-50%,-50%) scale(1.05); }
+    15% { opacity: 0; }
+    45% { opacity: 1.0; transform: translate(-50%,-50%) scale(1.2); }
+    46% { opacity: 0;   transform: translate(-50%,-50%) scale(0.88); }
+    47% { opacity: 0.6; transform: translate(-50%,-50%) scale(1.08); }
+    48% { opacity: 0; }
+    73% { opacity: 0.9; transform: translate(-50%,-50%) scale(1.12); }
+    74% { opacity: 0; }
+    90% { opacity: 1.0; transform: translate(-50%,-50%) scale(1.18); }
+    91% { opacity: 0; }
+    92% { opacity: 0.7; transform: translate(-50%,-50%) scale(1.04); }
+    93% { opacity: 0; }
+    100%{ opacity: 0; }
+  }
+
+  /* Full-screen flash — brutal white pop */
+  @keyframes flash-hit {
+    0%   { opacity: 0; }
+    5%   { opacity: 0.22; }
+    6%   { opacity: 0; }
+    30%  { opacity: 0; }
+    35%  { opacity: 0.18; }
+    36%  { opacity: 0; }
+    37%  { opacity: 0.12; }
+    38%  { opacity: 0; }
+    65%  { opacity: 0; }
+    68%  { opacity: 0.28; }
+    69%  { opacity: 0; }
+    90%  { opacity: 0; }
+    94%  { opacity: 0.15; }
+    95%  { opacity: 0; }
+    96%  { opacity: 0.08; }
+    97%  { opacity: 0; }
+    100% { opacity: 0; }
+  }
+
+  @keyframes flare-strobe {
+    0%  { opacity: 0; }
+    18% { opacity: 1.0; }
+    19% { opacity: 0; }
+    50% { opacity: 0.7; }
+    51% { opacity: 0; }
+    80% { opacity: 0.9; }
+    81% { opacity: 0; }
+    100%{ opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div id="grain"></div>
+
+<div id="bloom-wrap">
+  <div class="bloom-core layer-outer"></div>
+  <div class="bloom-core layer-wisp"></div>
+  <div class="bloom-core layer-mid"></div>
+  <div class="bloom-core layer-inner"></div>
+  <div class="bloom-core layer-core"></div>
+  <div class="flare"></div>
+  <div class="flare flare-2"></div>
+  <div class="flare flare-3"></div>
+</div>
+
+<!-- Full-screen flash overlays -->
+<div id="flash"></div>
+<div id="flash2"></div>
+
+<div id="hint">hold &amp; rise</div>
+
+<script>
+  const root = document.documentElement;
+  const bloomWrap = document.getElementById('bloom-wrap');
+  const flash = document.getElementById('flash');
+  const flash2 = document.getElementById('flash2');
+  const hint = document.getElementById('hint');
+
+  const MIN_SPREAD = 80;
+  const MAX_SPREAD = 520;
+  const MIN_STROBE = 0.12;   // fastest — very fast at top
+  const MAX_STROBE = 10;
+
+  let isTouching = false;
+  let bloomOpacity = 0;
+  let targetOpacity = 0;
+
+  let bx = window.innerWidth / 2;
+  let by = window.innerHeight / 2;
+  let tx = bx, ty = by;
+
+  function applyRamp(clientX, clientY) {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+
+    tx = clientX;
+    ty = clientY;
+
+    const nx = Math.max(0, Math.min(1, clientX / W));
+    const spread = MIN_SPREAD + nx * (MAX_SPREAD - MIN_SPREAD);
+
+    const ny = Math.max(0, Math.min(1, clientY / H));
+    const ramp = 1 - ny; // 1 = top (fast), 0 = bottom (slow)
+    const strobeSpeed = MAX_STROBE - ramp * (MAX_STROBE - MIN_STROBE);
+
+    root.style.setProperty('--spread', spread + 'px');
+    root.style.setProperty('--strobe-speed', strobeSpeed.toFixed(3) + 's');
+
+    // Scale flash intensity with ramp
+    const flashScale = ramp;
+    flash.style.animationPlayState  = ramp > 0.05 ? 'running' : 'paused';
+    flash2.style.animationPlayState = ramp > 0.05 ? 'running' : 'paused';
+
+    targetOpacity = 0.15 + ramp * 0.85;
+  }
+
+  function tick() {
+    const posEase = isTouching ? 0.14 : 0.05;
+    bx += (tx - bx) * posEase;
+    by += (ty - by) * posEase;
+    bloomWrap.style.transform = `translate(${bx.toFixed(2)}px, ${by.toFixed(2)}px)`;
+
+    const opEase = isTouching ? 0.07 : 0.03;
+    bloomOpacity += (targetOpacity - bloomOpacity) * opEase;
+    bloomWrap.style.opacity = bloomOpacity.toFixed(4);
+
+    requestAnimationFrame(tick);
+  }
+  tick();
+
+  document.addEventListener('touchstart', e => {
+    isTouching = true;
+    const t = e.touches[0];
+    bx = t.clientX; by = t.clientY;
+    tx = t.clientX; ty = t.clientY;
+    applyRamp(t.clientX, t.clientY);
+    hideHint();
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    e.preventDefault();
+    const t = e.touches[0];
+    applyRamp(t.clientX, t.clientY);
+  }, { passive: false });
+
+  document.addEventListener('touchend', () => {
+    isTouching = false;
+    targetOpacity = 0;
+    flash.style.animationPlayState = 'paused';
+    flash2.style.animationPlayState = 'paused';
+  });
+
+  document.addEventListener('touchcancel', () => {
+    isTouching = false;
+    targetOpacity = 0;
+  });
+
+  let mouseDown = false;
+  document.addEventListener('mousedown', e => {
+    mouseDown = true; isTouching = true;
+    bx = e.clientX; by = e.clientY;
+    tx = e.clientX; ty = e.clientY;
+    applyRamp(e.clientX, e.clientY);
+    hideHint();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!mouseDown) return;
+    applyRamp(e.clientX, e.clientY);
+  });
+  document.addEventListener('mouseup', () => {
+    mouseDown = false; isTouching = false;
+    targetOpacity = 0;
+    flash.style.animationPlayState = 'paused';
+    flash2.style.animationPlayState = 'paused';
+  });
+
+  let hintHidden = false;
+  function hideHint() {
+    if (!hintHidden) { hintHidden = true; hint.style.opacity = '0'; }
+  }
+
+  bloomWrap.style.opacity = '0';
+  bloomWrap.style.transform = `translate(${bx}px, ${by}px)`;
+  flash.style.animationPlayState = 'paused';
+  flash2.style.animationPlayState = 'paused';
+</script>
+</body>
+</html>
